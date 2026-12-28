@@ -5,7 +5,8 @@ A collection of custom plugins for [Yazi](https://yazi-rs.github.io/), structure
 ## Plugins
 
 - [grab.yazi](grab.yazi) - Open `~/Downloads` (or any source folder) in an isolated Yazi buffer sorted newest-first, visually pick files with native previews, and move or copy them straight into your current directory without affecting your main Yazi session or shell cwd.
-- [duration.yazi](duration.yazi) - Display video (and optionally audio) durations in Yazi's file list via a native `m` + `d` (`Linemode: duration`) linemode, fetched asynchronously with `ffprobe` and cached by mtime.
+- [duration.yazi](duration.yazi) - Lazy-loaded `m` + `d` (`Linemode: duration`) linemode that displays video (and optionally audio) durations in Yazi's file list via `ffprobe`, activating only on demand and caching by mtime.
+- [clip.yazi](clip.yazi) - Copy single or multiple selected files and folders directly to the system clipboard as native file objects (just like `Cmd+C` in Finder) so you can paste them into any app.
 
 ## Installation
 

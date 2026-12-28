@@ -1,8 +1,9 @@
 # duration.yazi
 
-Show video durations right in Yazi's file list via a native **`m` + `d`** (`Linemode: duration`) linemode.
+Show video durations right in Yazi's file list via a native, **lazy-loaded** **`m` + `d`** (`Linemode: duration`) linemode.
 
-Durations are probed asynchronously in the background using `ffprobe` and cached by `(path, mtime)`, so browsing large video folders stays instant and non-blocking.
+- **Zero background overhead when idle:** Does **not** run `ffprobe` while you're in `size`, `mtime`, `none`, or any other linemode.
+- **Activates on demand:** Probes durations asynchronously only when you switch to `m` + `d` (and automatically while navigating other video folders in `duration` mode), cached by `(path, mtime)`.
 
 ![duration.yazi demo](../assets/duration-demo.gif)
 
@@ -27,15 +28,17 @@ ya pkg add saral-gupta7/yazi-plugins:duration
 require("duration"):setup()
 ```
 
-Optional: show file size for non-video files instead of leaving them blank:
+Optional configuration:
 
 ```lua
 require("duration"):setup({
 	fallback = "size", -- "none" (default) | "size"
+	-- Optional: override supported extensions (e.g., include audio too)
+	-- extensions = { "mp4", "mkv", "webm", "mov", "avi", "mp3", "flac", "wav" },
 })
 ```
 
-### 2. Register the background fetcher in `~/.config/yazi/yazi.toml`
+### 2. Register the lazy fetcher in `~/.config/yazi/yazi.toml`
 
 ```toml
 [[plugin.prepend_fetchers]]
@@ -44,19 +47,16 @@ url = "*.{mp4,mkv,webm,mov,avi,m4v,flv,wmv,ts,m2ts,ogv,3gp,mpg,mpeg,MP4,MKV,WEBM
 run = "duration"
 ```
 
-> [!TIP]
-> Want audio durations too? Just add audio extensions (`mp3,wav,flac,m4a,ogg,opus`) to the `url` glob above — `ffprobe` supports both seamlessly.
-
 ### 3. Add `m` + `d` keybinding to `~/.config/yazi/keymap.toml`
 
 ```toml
 [[mgr.prepend_keymap]]
 on   = [ "m", "d" ]
-run  = "linemode duration"
+run  = "plugin duration"
 desc = "Linemode: duration"
 ```
 
-Now press **`m`** to see `d -> Linemode: duration` in Yazi's linemode menu, and press **`d`** to display video durations (`MM:SS` or `H:MM:SS`).
+Now press **`m`** to see `d -> Linemode: duration` in Yazi's linemode menu, and press **`d`** to activate duration mode on demand (`MM:SS` or `H:MM:SS`). Switch away (`m` + `s` / `m` + `n`) to pause probing again.
 
 ## License
 
