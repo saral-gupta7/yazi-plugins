@@ -2,18 +2,23 @@
 --- @sync entry
 
 local DEFAULT_OPTS = {
-	position = "top-right", -- "top-right" | "bottom-right" | "top-center"
-	max_width = 48,
+	style = "pill", -- "pill" (Header.RIGHT, independent of preview) | "status" (Status.RIGHT) | "card" (floating overlay)
+	position = "top-right", -- Only used when style == "card": "top-right" | "bottom-right" | "top-center"
+	max_width = 56,
 	min_width = 30,
 	max_visible = 4,
 	margin_x = 2,
 	margin_y = 2,
 	gap = 1,
 	border = ui.Border.ROUNDED,
+	pill_open = "",
+	pill_close = "",
 	bg = "#1c1c24",
+	badge_fg = "#141415",
 	border_fg = "#3a3a46",
 	title_fg = "#aeaed1",
 	text_fg = "#cdcdcd",
+	muted_fg = "#90a0b5",
 	accent_bar = "▎",
 	levels = {
 		info = { icon = "󰗠", fg = "#7fa563" },
@@ -54,6 +59,17 @@ local function disp_width(s)
 		return ui.width(s)
 	end
 	return #s
+end
+
+local function truncate_text(s, max_w)
+	s = tostring(s or ""):gsub("[\r\n]+", " ")
+	if max_w <= 1 or disp_width(s) <= max_w then
+		return s
+	end
+	if ui and ui.truncate then
+		return ui.truncate(s, { max = max_w })
+	end
+	return s:sub(1, math.max(1, max_w - 1)) .. "…"
 end
 
 local function wrap_text(text, max_w)
@@ -155,13 +171,56 @@ local function show_toast(st, title, content, level, timeout)
 	end
 end
 
+local function build_pill(items, opts, area_w)
+	if not items or #items == 0 then
+		return ui.Line {}
+	end
+
+	local item = items[#items]
+	local lvl = opts.levels[item.level] or opts.levels.info
+	local title_str = tostring(item.title or "Notice")
+	local content_str = tostring(item.content or "")
+	local extra = #items - 1
+	local extra_str = extra > 0 and string.format(" +%d", extra) or ""
+
+	local max_total = math.min(opts.max_width + 24, math.max(24, math.floor((area_w or 100) * 0.65)))
+	local badge_text = string.format("%s %s", lvl.icon, title_str)
+	local overhead = disp_width(opts.pill_open) + disp_width(badge_text) + disp_width(opts.pill_close) + disp_width(extra_str) + 4
+	local max_msg = math.max(12, max_total - overhead)
+	local msg = content_str ~= "" and truncate_text(content_str, max_msg) or ""
+
+	local spans = {
+		ui.Span(" "),
+		ui.Span(opts.pill_open):fg(lvl.fg),
+		ui.Span(badge_text):fg(opts.badge_fg):bg(lvl.fg):bold(),
+	}
+
+	if msg ~= "" then
+		spans[#spans + 1] = ui.Span(opts.pill_close):fg(lvl.fg):bg(opts.bg)
+		spans[#spans + 1] = ui.Span(" " .. msg):fg(opts.text_fg):bg(opts.bg)
+		if extra_str ~= "" then
+			spans[#spans + 1] = ui.Span(extra_str):fg(opts.muted_fg):bg(opts.bg):bold()
+		end
+		spans[#spans + 1] = ui.Span(" "):bg(opts.bg)
+		spans[#spans + 1] = ui.Span(opts.pill_close):fg(opts.bg)
+	else
+		if extra_str ~= "" then
+			spans[#spans + 1] = ui.Span(extra_str):fg(opts.badge_fg):bg(lvl.fg):bold()
+		end
+		spans[#spans + 1] = ui.Span(opts.pill_close):fg(lvl.fg)
+	end
+
+	spans[#spans + 1] = ui.Span(" ")
+	return ui.Line(spans)
+end
+
 local function build_card(item, opts, area_w)
 	local lvl = opts.levels[item.level] or opts.levels.info
 	local title_str = tostring(item.title or "Notice")
 	local content_str = tostring(item.content or "")
 
 	local max_card_w = math.min(opts.max_width, math.max(18, area_w - opts.margin_x * 2))
-	local prefix_w = 3 -- " " + accent_bar + " "
+	local prefix_w = 3
 	local right_pad_w = 1
 	local max_content_w = math.max(10, max_card_w - 2 - prefix_w - right_pad_w)
 
@@ -188,8 +247,6 @@ local function build_card(item, opts, area_w)
 	local pad_style = ui.Style():bg(bg)
 
 	local ui_lines = {}
-
-	-- Header line: " ▎ 󰗠  Title   "
 	local header_pad = math.max(0, inner_text_w - disp_width(lvl.icon) - 2 - disp_width(title_str))
 	ui_lines[#ui_lines + 1] = ui.Line {
 		ui.Span(" "):style(pad_style),
@@ -201,7 +258,6 @@ local function build_card(item, opts, area_w)
 		ui.Span(string.rep(" ", header_pad + right_pad_w)):style(pad_style),
 	}
 
-	-- Body lines: " ▎ Message text   "
 	for _, line in ipairs(body_lines) do
 		ui_lines[#ui_lines + 1] = ui.Line {
 			ui.Span(" "):style(pad_style),
@@ -223,23 +279,8 @@ local function setup(st, opts)
 	st.opts = merge_opts(opts)
 	st.items = st.items or {}
 	st.next_id = st.next_id or 0
+	st.timers = st.timers or {}
 	_G.__yazi_toast_loaded = true
-
-	-- Subscribe to local pubsub events from any plugin: ps.pub("toast", { title=..., content=..., level=..., timeout=... })
-	if ps and ps.sub then
-		ps.sub("toast", function(body)
-			if type(body) ~= "table" then
-				return
-			end
-			show_toast(
-				st,
-				tostring(body.title or "Notice"),
-				tostring(body.content or ""),
-				tostring(body.level or "info"),
-				tonumber(body.timeout) or 3
-			)
-		end)
-	end
 
 	-- Intercept sync ya.notify calls automatically
 	if not _G.__yazi_toast_orig_notify and ya and ya.notify then
@@ -258,6 +299,25 @@ local function setup(st, opts)
 		end
 	end
 
+	local style = st.opts.style or "pill"
+
+	if style == "pill" then
+		-- Independent header pill: never overlaps or resizes the preview pane
+		Header:children_add(function(self)
+			return build_pill(st.items, st.opts, self._area and self._area.w or 100)
+		end, 600, Header.RIGHT)
+		return
+	end
+
+	if style == "status" then
+		-- Independent status-bar pill: never overlaps or resizes the preview pane
+		Status:children_add(function(self)
+			return build_pill(st.items, st.opts, self._area and self._area.w or 100)
+		end, 400, Status.RIGHT)
+		return
+	end
+
+	-- Optional floating card overlay (style = "card")
 	local ToastOverlay = { _id = "toast" }
 
 	function ToastOverlay:new(area)

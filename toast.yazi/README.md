@@ -1,10 +1,10 @@
 # toast.yazi
 
-Revamped floating toast notification popups for Yazi — elevated dark cards with a semantic left accent stripe, rounded borders, padded typography, automatic word-wrapping, clean vertical stacking, and auto-dismissal.
+Revamped notification popups for Yazi — sleek rounded powerline pills that stay **100% independent of your preview pane** (never covering code, PDFs, or images and never causing preview reflow/flicker).
 
-- Styled out of the box for dark themes (tuned to Vague's `#1c1c24` elevated card surface and `#3a3a46` subtle borders), fully customizable in `init.lua`.
-- Configurable placement (`top-right`, `bottom-right`, `top-center`), width, margins, colors, and Nerd Font icons.
-- Automatically intercepts synchronous `ya.notify` calls and integrates seamlessly with `grab.yazi` and `clip.yazi`.
+- **Independent by default (`style = "pill"`):** Renders in the top-right header bar (`Header.RIGHT`) with a semantic accent badge (`info` / `warn` / `error`), elevated `#1c1c24` message body, and a `+N` counter when multiple notifications queue up.
+- **Alternative styles:** Switch to `style = "status"` (status-bar pill, also preview-independent) or `style = "card"` (floating stacked cards) in `init.lua`.
+- **Zero task-bar clutter & instant quit:** Auto-dismisses cleanly via `ya.async` timers without triggering Yazi's running-task progress bar or quit confirmation.
 
 ![toast.yazi demo](../assets/toast-demo.gif)
 
@@ -13,7 +13,7 @@ Revamped floating toast notification popups for Yazi — elevated dark cards wit
 ## Requirements
 
 - Yazi `>= 25.5.31`
-- A Nerd Font for level icons (or customize `levels.*.icon` to ASCII/Unicode)
+- A Nerd Font for pill caps and level icons (or customize `pill_open`, `pill_close`, and `levels.*.icon`)
 
 ## Installation
 
@@ -35,19 +35,15 @@ All options are optional:
 
 ```lua
 require("toast"):setup({
-	position = "top-right", -- "top-right" | "bottom-right" | "top-center"
-	max_width = 48,
-	min_width = 28,
+	style = "pill", -- "pill" (header, independent of preview) | "status" | "card"
+	max_width = 56,
 	max_visible = 4,
-	margin_x = 2,
-	margin_y = 2,
-	gap = 1,
-	border = ui.Border.ROUNDED,
+	pill_open = "",
+	pill_close = "",
 	bg = "#1c1c24",
-	border_fg = "#3a3a46",
-	title_fg = "#aeaed1",
+	badge_fg = "#141415",
 	text_fg = "#cdcdcd",
-	accent_bar = "▎",
+	muted_fg = "#90a0b5",
 	levels = {
 		info  = { icon = "󰗠", fg = "#7fa563" },
 		warn  = { icon = "󰀦", fg = "#f3be7c" },
