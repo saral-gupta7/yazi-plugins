@@ -105,10 +105,29 @@ local function copy_linux(paths)
 	return false, last_err
 end
 
+local has_toast = ya.sync(function()
+	return _G.__yazi_toast_loaded == true
+end)
+
+local function notify(opt)
+	if has_toast() then
+		local arg_str = string.format(
+			"--title=%s --content=%s --level=%s --timeout=%s",
+			ya.quote(opt.title or "clip.yazi"),
+			ya.quote(opt.content or ""),
+			ya.quote(opt.level or "info"),
+			tostring(opt.timeout or 3)
+		)
+		ya.emit("plugin", { "toast", arg_str })
+	else
+		ya.notify(opt)
+	end
+end
+
 local function entry()
 	local paths = collect_targets()
 	if #paths == 0 then
-		ya.notify {
+		notify {
 			title = "clip.yazi",
 			content = "No file selected",
 			level = "warn",
@@ -128,7 +147,7 @@ local function entry()
 	end
 
 	if not ok then
-		ya.notify {
+		notify {
 			title = "clip.yazi",
 			content = "Copy failed: " .. tostring(err),
 			level = "error",
@@ -138,7 +157,7 @@ local function entry()
 	end
 
 	local label = #paths == 1 and basename(paths[1]) or (#paths .. " items")
-	ya.notify {
+	notify {
 		title = "clip.yazi",
 		content = "Copied " .. label .. " to system clipboard",
 		timeout = 3,

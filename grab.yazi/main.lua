@@ -124,6 +124,25 @@ local function setup(state, opts)
 	end
 end
 
+local has_toast = ya.sync(function()
+	return _G.__yazi_toast_loaded == true
+end)
+
+local function notify(opt)
+	if has_toast() then
+		local arg_str = string.format(
+			"--title=%s --content=%s --level=%s --timeout=%s",
+			ya.quote(opt.title or "grab.yazi"),
+			ya.quote(opt.content or ""),
+			ya.quote(opt.level or "info"),
+			tostring(opt.timeout or 3)
+		)
+		ya.emit("plugin", { "toast", arg_str })
+	else
+		ya.notify(opt)
+	end
+end
+
 local function entry(_, job)
 	local action = (job and job.args and job.args[1]) or "move"
 	local out_path = os.getenv("YAZI_GRAB_OUT")
@@ -137,7 +156,7 @@ local function entry(_, job)
 
 		local paths = collect_targets()
 		if #paths == 0 then
-			ya.notify {
+			notify {
 				title = "grab.yazi",
 				content = "No file selected",
 				level = "warn",
@@ -149,7 +168,7 @@ local function entry(_, job)
 		local mode = action == "copy" and "copy" or "move"
 		local ok, err = write_result(out_path, mode, paths)
 		if not ok then
-			ya.notify {
+			notify {
 				title = "grab.yazi",
 				content = "Failed to save selection: " .. tostring(err),
 				level = "error",
@@ -172,7 +191,7 @@ local function entry(_, job)
 	end
 
 	if cwd == source then
-		ya.notify {
+		notify {
 			title = "grab.yazi",
 			content = "Already in " .. basename(source),
 			level = "warn",
@@ -201,7 +220,7 @@ local function entry(_, job)
 
 	if not child then
 		os.remove(tmp_out)
-		ya.notify {
+		notify {
 			title = "grab.yazi",
 			content = "Failed to launch isolated Yazi: " .. tostring(spawn_err),
 			level = "error",
@@ -241,7 +260,7 @@ local function entry(_, job)
 
 	if moved > 0 then
 		local label = moved == 1 and basename(last_dst) or (moved .. " items")
-		ya.notify {
+		notify {
 			title = "grab.yazi",
 			content = (is_copy and "Copied " or "Moved ") .. label .. " -> " .. basename(cwd),
 			timeout = 3,
@@ -249,7 +268,7 @@ local function entry(_, job)
 	end
 
 	if first_err then
-		ya.notify {
+		notify {
 			title = "grab.yazi",
 			content = "Some items failed: " .. first_err,
 			level = "error",
